@@ -16,18 +16,6 @@ theme.addEventListener('click', () => {
   try { localStorage.setItem('theme', root.dataset.theme); } catch {}
 });
 
-const fibres = document.querySelector('.fibres');
-for (let i = 1; i <= 16; i++) {
-  const ellipse = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-  ellipse.setAttribute('cx', 260);
-  ellipse.setAttribute('cy', 230);
-  ellipse.setAttribute('rx', 250 - i * 4.65);
-  ellipse.setAttribute('ry', 92 + i * 5.05);
-  ellipse.setAttribute('transform', 'rotate(' + (-24 - i * 1.6) + ' 260 230)');
-  ellipse.setAttribute('opacity', .7 - Math.sin(i * Math.PI / 17) * .48);
-  fibres.append(ellipse);
-}
-
 const links = Array.from(document.querySelectorAll('nav a'));
 function highlight() {
   let active = links[0];
@@ -74,3 +62,105 @@ copy.addEventListener('click', async () => {
   }
   reset = setTimeout(() => { copy.textContent = 'Copy BibTeX'; }, 3200);
 });
+
+const viewer = document.getElementById('viewer');
+const pan = viewer.querySelector('.pan');
+const zoom = document.getElementById('zoom');
+function setZoom(enlarged, fraction = .5) {
+  pan.classList.toggle('zoom', enlarged);
+  zoom.textContent = enlarged ? 'Fit to screen' : 'Zoom in';
+  pan.scrollLeft = enlarged ? pan.scrollWidth * fraction - pan.clientWidth / 2 : 0;
+  pan.scrollTop = 0;
+}
+document.querySelector('.diagram').addEventListener('click', event => {
+  if (!viewer.showModal || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  viewer.showModal();
+  setZoom(window.innerWidth < 760, 0);
+});
+zoom.addEventListener('click', () => setZoom(!pan.classList.contains('zoom')));
+pan.addEventListener('click', event => {
+  const x = event.clientX - pan.getBoundingClientRect().left;
+  setZoom(!pan.classList.contains('zoom'), x / pan.clientWidth);
+});
+document.getElementById('close-figure').addEventListener('click', () => viewer.close());
+viewer.addEventListener('click', event => {
+  if (event.target === viewer) viewer.close();
+});
+
+// Align each element's gradient with the same pointer in viewport coordinates.
+// Only the nearby elements get a paint update. Text and links remain selectable.
+const ink = document.querySelectorAll([
+  '.monogram', 'nav a', 'h1 > span', '.affiliation > *', '.intro p',
+  '.contact a span', 'h2 > span:first-child', '.paper h3 a', '.authors',
+  '.venue span', '.paper-actions button', '.extra p', 'pre', '#copy',
+  '.degree h3', '.degree p', 'footer > :not(.rule)', '.viewer-bar > *'
+].join(','));
+ink.forEach(el => el.classList.add('ink'));
+const surfaces = document.querySelectorAll('.ink, .rule, .contact a, #theme');
+const colored = new Set();
+let pointer, frame, tap;
+
+function schedulePaint() {
+  if (!frame) frame = requestAnimationFrame(paint);
+}
+function paint() {
+  frame = 0;
+  const near = new Map();
+  if (pointer) {
+    for (const el of surfaces) {
+      if (viewer.open && !viewer.contains(el)) continue;
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const x = pointer.x - box.left, y = pointer.y - box.top;
+      const dx = Math.max(-x, 0, x - box.width);
+      const dy = Math.max(-y, 0, y - box.height);
+      const icon = el.matches('.contact a, #theme');
+      const radius = icon ? 45 : 154;
+      if (dx * dx + dy * dy < radius * radius) near.set(el, {x,y,icon});
+    }
+  }
+  for (const el of colored) {
+    if (!near.has(el)) {
+      el.classList.remove('tinted', 'lit');
+      el.style.removeProperty('--x');
+      el.style.removeProperty('--y');
+      colored.delete(el);
+    }
+  }
+  for (const [el, {x,y,icon}] of near) {
+    if (!icon) {
+      el.style.setProperty('--x', Math.round(x) + 'px');
+      el.style.setProperty('--y', Math.round(y) + 'px');
+    }
+    if (!colored.has(el)) el.classList.add(icon ? 'tinted' : 'lit');
+    colored.add(el);
+  }
+}
+function clearLight() {
+  pointer = null;
+  schedulePaint();
+}
+function track(event) {
+  clearTimeout(tap);
+  pointer = { x: event.clientX, y: event.clientY };
+  schedulePaint();
+}
+document.addEventListener('pointermove', event => {
+  if (event.pointerType !== 'touch') track(event);
+}, { passive: true });
+document.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'touch') {
+    track(event);
+    tap = setTimeout(clearLight, 380);
+  }
+}, { passive: true });
+document.documentElement.addEventListener('pointerleave', clearLight);
+document.addEventListener('pointercancel', clearLight);
+window.addEventListener('blur', clearLight);
+document.addEventListener('visibilitychange', clearLight);
+document.addEventListener('keydown', event => { if (event.key === 'Tab') clearLight(); });
+document.addEventListener('scroll', schedulePaint, { capture: true, passive: true });
+window.addEventListener('resize', schedulePaint);
+document.addEventListener('click', schedulePaint);
+viewer.addEventListener('close', schedulePaint);
