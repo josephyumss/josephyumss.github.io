@@ -88,17 +88,9 @@ viewer.addEventListener('click', event => {
   if (event.target === viewer) viewer.close();
 });
 
-// Align each element's gradient with the same pointer in viewport coordinates.
-// Only the nearby elements get a paint update. Text and links remain selectable.
-const ink = document.querySelectorAll([
-  '.monogram', 'nav a', 'h1 > span', '.affiliation > *', '.intro p',
-  '.contact a span', 'h2 > span:first-child', '.paper h3 a', '.authors',
-  '.venue span', '.paper-actions button', '.extra p', 'pre', '#copy',
-  '.degree h3', '.degree p', 'footer > :not(.rule)', '.viewer-bar > *'
-].join(','));
-ink.forEach(el => el.classList.add('ink'));
-const surfaces = document.querySelectorAll('.ink, .rule, .contact a, #theme');
-const colored = new Set();
+const rules = document.querySelectorAll('.rule');
+const reach = 154;
+for (const rule of rules) rule.style.setProperty('--reach', reach + 'px');
 let pointer, frame, tap;
 
 function schedulePaint() {
@@ -106,35 +98,20 @@ function schedulePaint() {
 }
 function paint() {
   frame = 0;
-  const near = new Map();
-  if (pointer) {
-    for (const el of surfaces) {
-      if (viewer.open && !viewer.contains(el)) continue;
-      const box = el.getBoundingClientRect();
-      if (!box.width || !box.height) continue;
-      const x = pointer.x - box.left, y = pointer.y - box.top;
-      const dx = Math.max(-x, 0, x - box.width);
-      const dy = Math.max(-y, 0, y - box.height);
-      const icon = el.matches('.contact a, #theme');
-      const radius = icon ? 45 : 154;
-      if (dx * dx + dy * dy < radius * radius) near.set(el, {x,y,icon});
+  for (const rule of rules) {
+    if (!pointer || viewer.open) {
+      rule.classList.remove('lit');
+      continue;
     }
-  }
-  for (const el of colored) {
-    if (!near.has(el)) {
-      el.classList.remove('tinted', 'lit');
-      el.style.removeProperty('--x');
-      el.style.removeProperty('--y');
-      colored.delete(el);
+    const box = rule.getBoundingClientRect();
+    const x = pointer.x - box.left, y = pointer.y - box.top;
+    const dx = Math.max(-x, 0, x - box.width);
+    const near = box.width > 0 && dx * dx + y * y < reach * reach;
+    rule.classList.toggle('lit', near);
+    if (near) {
+      rule.style.setProperty('--x', Math.round(x) + 'px');
+      rule.style.setProperty('--y', Math.round(y) + 'px');
     }
-  }
-  for (const [el, {x,y,icon}] of near) {
-    if (!icon) {
-      el.style.setProperty('--x', Math.round(x) + 'px');
-      el.style.setProperty('--y', Math.round(y) + 'px');
-    }
-    if (!colored.has(el)) el.classList.add(icon ? 'tinted' : 'lit');
-    colored.add(el);
   }
 }
 function clearLight() {

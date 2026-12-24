@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="g"><stop stop-color="#ff8036"/><stop offset="1" stop-color="#ff2ea3"/></linearGradient>
-  </defs>
   <rect width="64" height="64" rx="14" fill="#0d0d0f"/>
-  <text font-family="Times New Roman,serif" font-style="italic" font-size="50" fill="url(#g)" x="12" y="48">H</text>
+  <text font-family="Times New Roman,serif" font-style="italic" font-size="50" fill="#faf8f5" x="12" y="48">H</text>
   <circle cx="51" cy="46" r="3.5" fill="#ff3892"/>
 </svg>
